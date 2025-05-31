@@ -3,6 +3,7 @@ import cors from "cors";
 import { execFile } from "child_process";
 import path from "path";
 import { fileURLToPath } from "url";
+import axios from "axios";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,13 +26,39 @@ async function extractArticleText(url) {
   });
 }
 
-// Utility: Summarize text (placeholder, replace with AI API)
+// Utility: Summarize text using OpenAI API
 async function summarizeText(text) {
   if (!text) return "Could not extract article text.";
   if (text.startsWith("This site uses anti-bot protection")) return text;
   if (text.startsWith("Extraction error occurred")) return text;
   if (text.startsWith("Could not extract article text")) return text;
-  return text.split(". ").slice(0, 3).join(". ") + (text.length > 300 ? "..." : "");
+  // Use OpenAI GPT-3.5/4 API for summarization
+  try {
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) return "Summarization unavailable: OpenAI API key not set.";
+    const prompt = `סכם בקצרה את הכתבה הבאה בעברית: ${text.slice(0, 3500)}`;
+    const response = await axios.post(
+      "https://api.openai.com/v1/chat/completions",
+      {
+        model: "gpt-3.5-turbo",
+        messages: [
+          { role: "system", content: "אתה מסכם כתבות חדשות בעברית" },
+          { role: "user", content: prompt }
+        ],
+        max_tokens: 250,
+        temperature: 0.5
+      },
+      {
+        headers: {
+          "Authorization": `Bearer ${apiKey}`,
+          "Content-Type": "application/json"
+        }
+      }
+    );
+    return response.data.choices[0].message.content.trim();
+  } catch (e) {
+    return "Summarization failed: " + (e.response?.data?.error?.message || e.message);
+  }
 }
 
 // Health check

@@ -10,9 +10,10 @@ async function extractArticle(url) {
     await browser.close();
     return '[ANTI_BOT_PAGE]';
   }
-  // Try common selectors
+  // Try common selectors + Ynet
   let text = await page.evaluate(() => {
     const selectors = [
+      '.art_body', // Ynet
       'article',
       '[itemprop="articleBody"]',
       '.article-body',
@@ -25,17 +26,8 @@ async function extractArticle(url) {
       const el = document.querySelector(sel);
       if (el && el.innerText && el.innerText.length > 100) return el.innerText;
     }
-    // Fallback: largest text block
-    let largest = '';
-    function findLargest(node) {
-      if (node.nodeType === 3) { // text node
-        if (node.textContent.length > largest.length) largest = node.textContent;
-      } else if (node.childNodes) {
-        node.childNodes.forEach(findLargest);
-      }
-    }
-    findLargest(document.body);
-    return largest;
+    // Fallback: return full body text (up to 6000 chars)
+    return document.body.innerText;
   });
   await browser.close();
   if (text && text.length > 6000) text = text.slice(0, 6000);
