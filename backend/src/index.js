@@ -33,6 +33,7 @@ async function summarizeText(text) {
   if (text.startsWith("Extraction error occurred")) return text;
   if (text.startsWith("Could not extract article text")) return text;
   try {
+    console.log("[DEBUG] Article text passed to Ollama:", text.slice(0, 500));
     const prompt = `Summarize the following news article in its original language (if Hebrew, summarize in Hebrew):\n${text.slice(0, 3500)}`;
     const response = await axios.post(
       "http://localhost:11434/api/generate",
@@ -62,6 +63,7 @@ app.post("/api/summarize", async (req, res) => {
   const { url } = req.body;
   if (!url) return res.status(400).json({ error: "Missing URL" });
   const articleText = await extractArticleText(url);
+  console.log("[DEBUG] Extracted article text:", articleText.slice(0, 500));
   const summary = await summarizeText(articleText);
   res.json({ summary });
 });
