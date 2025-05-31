@@ -26,38 +26,29 @@ async function extractArticleText(url) {
   });
 }
 
-// Utility: Summarize text using OpenAI API
+// Utility: Summarize text using Ollama local LLM
 async function summarizeText(text) {
   if (!text) return "Could not extract article text.";
   if (text.startsWith("This site uses anti-bot protection")) return text;
   if (text.startsWith("Extraction error occurred")) return text;
   if (text.startsWith("Could not extract article text")) return text;
-  // Use OpenAI GPT-3.5/4 API for summarization
   try {
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) return "Summarization unavailable: OpenAI API key not set.";
-    const prompt = `סכם בקצרה את הכתבה הבאה בעברית: ${text.slice(0, 3500)}`;
+    const prompt = `Summarize the following news article in its original language (if Hebrew, summarize in Hebrew):\n${text.slice(0, 3500)}`;
     const response = await axios.post(
-      "https://api.openai.com/v1/chat/completions",
+      "http://localhost:11434/api/generate",
       {
-        model: "gpt-3.5-turbo",
-        messages: [
-          { role: "system", content: "אתה מסכם כתבות חדשות בעברית" },
-          { role: "user", content: prompt }
-        ],
-        max_tokens: 250,
-        temperature: 0.5
+        model: "llama3",
+        prompt,
+        stream: false
       },
-      {
-        headers: {
-          "Authorization": `Bearer ${apiKey}`,
-          "Content-Type": "application/json"
-        }
-      }
+      { timeout: 120000 }
     );
-    return response.data.choices[0].message.content.trim();
+    if (response.data && response.data.response) {
+      return response.data.response.trim();
+    }
+    return "Summarization failed: No response from Ollama.";
   } catch (e) {
-    return "Summarization failed: " + (e.response?.data?.error?.message || e.message);
+    return "Summarization failed: " + (e.response?.data?.error || e.message);
   }
 }
 
