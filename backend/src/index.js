@@ -16,12 +16,17 @@ app.use(express.json());
 async function extractArticleText(url) {
   return new Promise((resolve) => {
     execFile("node", ["article_extractor.cjs", url], { cwd: __dirname }, (error, stdout) => {
-      if (error || !stdout) return resolve("Extraction failed or empty output.");
+      if (error) return resolve("Extraction failed or empty output.");
+      if (!stdout) return resolve("Extraction failed or empty output.");
       const text = stdout.trim();
+      // If the Playwright script returns a lot of text, it's probably a good extraction
+      if (text.length > 300) return resolve(text);
+      // If the output is suspiciously short, treat as extraction failure
       if (text.startsWith('[ANTI_BOT_PAGE]')) return resolve("This site uses anti-bot protection. Extraction not possible.");
       if (text.startsWith('[EXTRACT_ERROR]')) return resolve("Extraction error occurred.");
       if (text.startsWith('[NO_ARTICLE_TEXT]')) return resolve("Could not extract article text.");
-      return resolve(text);
+      // If text is too short, treat as extraction failure
+      return resolve("Extraction failed or empty output.");
     });
   });
 }
@@ -32,8 +37,8 @@ async function summarizeText(text) {
   if (text.startsWith("This site uses anti-bot protection")) return text;
   if (text.startsWith("Extraction error occurred")) return text;
   if (text.startsWith("Could not extract article text")) return text;
+  if (text.startsWith("Extraction failed or empty output")) return text;
   try {
-    console.log("[DEBUG] Article text passed to Ollama:", text.slice(0, 500));
     const prompt = `Summarize the following news article in its original language (if Hebrew, summarize in Hebrew):\n${text.slice(0, 3500)}`;
     const response = await axios.post(
       "http://localhost:11434/api/generate",
@@ -63,7 +68,6 @@ app.post("/api/summarize", async (req, res) => {
   const { url } = req.body;
   if (!url) return res.status(400).json({ error: "Missing URL" });
   const articleText = await extractArticleText(url);
-  console.log("[DEBUG] Extracted article text:", articleText.slice(0, 500));
   const summary = await summarizeText(articleText);
   res.json({ summary });
 });
